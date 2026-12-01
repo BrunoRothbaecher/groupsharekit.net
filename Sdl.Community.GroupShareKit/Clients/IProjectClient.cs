@@ -43,7 +43,7 @@ namespace Sdl.Community.GroupShareKit.Clients
         /// </exception>
         /// <exception cref="ApiException">Thrown when a general API error occurs.</exception>
         /// <returns>A list of <see cref="Project"/>s.</returns>
-        Task<Project> GetAllProjects();
+        Task<Project> GetAllProjects(IDictionary<string, string> parameters = null);
 
         /// <summary>
         /// Gets all <see cref="Project"/>s for the organization.
@@ -412,6 +412,69 @@ namespace Sdl.Community.GroupShareKit.Clients
         /// This method requires authentication.
         /// </remarks>
         Task CancelPublishPackage(string projectId);
+
+        /// <summary>
+        /// Starts exporting a project package (.sdlppx)
+        /// </summary>
+        /// <remarks>
+        /// This method requires authentication.
+        /// </remarks>
+        /// <exception cref="AuthorizationException">
+        /// Thrown when the current user does not have permission to make the request.
+        /// </exception>
+        /// <exception cref="ApiException">Thrown when a general API error occurs.</exception>
+        /// <returns>The Guid of the background task</returns>
+        Task<Guid> ProjectPackageExport(Guid projectId, List<Guid> languageFileIds);
+
+        /// <summary>
+        /// Returns the status of the package export task
+        /// </summary>
+        /// <remarks>
+        /// This method requires authentication.
+        /// </remarks>
+        /// <exception cref="AuthorizationException">
+        /// Thrown when the current user does not have permission to make the request.
+        /// </exception>
+        /// <exception cref="ApiException">Thrown when a general API error occurs.</exception>
+        /// <returns>The Guid of the background task</returns>
+        Task<PackageExportStatus> ProjectPackageExportStatus(Guid taskId);
+
+        /// <summary>
+        /// Returns the exported project package (.sdlppx)
+        /// </summary>
+        /// <remarks>
+        /// This method requires authentication.
+        /// </remarks>
+        /// <exception cref="AuthorizationException">
+        /// Thrown when the current user does not have permission to make the request.
+        /// </exception>
+        /// <exception cref="ApiException">Thrown when a general API error occurs.</exception>
+        /// <returns>The project package</returns>
+        Task<byte[]> ProjectPackageDownload(Guid taskId);
+
+        /// <summary>
+        /// Schedules the import of a return package (.sdlrpx).
+        /// The import runs asynchronously on the server: a successful call only means the
+        /// import was scheduled. Use <see cref="ProjectPackageImportStatus"/> to get the result.
+        /// </summary>
+        /// <remarks>
+        /// This method requires authentication.
+        /// </remarks>
+        /// <exception cref="AuthorizationException">
+        /// Thrown when the current user does not have permission to make the request.
+        /// </exception>
+        /// <exception cref="ApiException">Thrown when a general API error occurs.</exception>
+        /// <returns>The Guid of the scheduled background task</returns>
+        Task<Guid> ProjectPackageImport(Guid projectId, byte[] rawData);
+
+        /// <summary>
+        /// Returns the background task of a package import.
+        /// Status values: 1 = Queued, 2 = InProgress, 4 = Canceled, 8 = Failed, 16 = Done.
+        /// </summary>
+        /// <param name="taskId">The task id returned by <see cref="ProjectPackageImport"/></param>
+        /// <returns>The background task, or null if it was not found</returns>
+        Task<BackgroundTask> ProjectPackageImportStatus(Guid taskId);
+
 
         /// <summary>
         /// Gets a list of file statistics for a project.

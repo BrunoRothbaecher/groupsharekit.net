@@ -56,9 +56,9 @@ namespace Sdl.Community.GroupShareKit.Clients
         /// </exception>
         /// <exception cref="ApiException">Thrown when a general API error occurs.</exception>
         /// <returns>A list of <see cref="Project"/>s.</returns>
-        public Task<Project> GetAllProjects()
+        public Task<Project> GetAllProjects(IDictionary<string, string> parameters = null) 
         {
-            return ApiConnection.Get<Project>(ApiUrls.GetAllProjects(), null);
+            return ApiConnection.Get<Project>(ApiUrls.GetAllProjects(), parameters);
         }
 
         /// <summary>
@@ -475,7 +475,7 @@ namespace Sdl.Community.GroupShareKit.Clients
 
             var serializedSortOptions = JsonConvert.SerializeObject(sort);
 
-            return await ApiConnection.Get<JsonCollection<BackgroundTask>>(ApiUrls.GetBackgroundTasks(serializedSortOptions, filter), null);
+            return await ApiConnection.Get<JsonCollection<BackgroundTask>>(ApiUrls.GetBackgroundTasks(serializedSortOptions, filter, limit), null);
         }
 
         /// <summary>
@@ -845,6 +845,81 @@ namespace Sdl.Community.GroupShareKit.Clients
         public async Task CancelPublishPackage(string projectId)
         {
             await ApiConnection.Post(ApiUrls.CancelPublishProjectPackage(projectId));
+        }
+
+        /// <summary>
+        /// Starts exporting a project package (.sdlppx)
+        /// </summary>
+        /// <remarks>
+        /// This method requires authentication.
+        /// </remarks>
+        public async Task<Guid> ProjectPackageExport(Guid projectId, List<Guid> languageFileIds)
+        {
+            var content = new PackageExport()
+            {
+                ProjectId = projectId,
+                LanguageFileIds = languageFileIds
+            };
+            return await ApiConnection.Post<Guid>(ApiUrls.ProjectPackageExport(), content, "application/json");
+        }
+
+        /// <summary>
+        /// Returns the status of the package export task
+        /// </summary>
+        /// <remarks>
+        /// This method requires authentication.
+        /// </remarks>
+        public async Task<PackageExportStatus> ProjectPackageExportStatus(Guid taskId){
+
+            return await ApiConnection.GetWithContent<PackageExportStatus>(ApiUrls.ProjectPackageExportStatus(taskId.ToString()), "application/json");
+        }
+
+        /// <summary>
+        /// Returns the exported project package (.sdlppx)
+        /// </summary>
+        /// <remarks>
+        /// This method requires authentication.
+        /// </remarks>
+        public async Task<byte[]> ProjectPackageDownload(Guid taskId)
+        {
+            return await ApiConnection.Get<Byte[]>(ApiUrls.ProjectPackageDownload(taskId.ToString()), null);
+        }
+
+        /// <summary>
+        /// Imports an package (.sdlrpx)
+        /// </summary>
+        /// <remarks>
+        /// This method requires authentication.
+        /// </remarks>
+        public async Task<Guid> ProjectPackageImport(Guid projectId, byte[] rawData)
+        {
+            Ensure.ArgumentNotNull(rawData, "rawData");
+
+            var byteContent = new ByteArrayContent(rawData);
+            byteContent.Headers.Add("Content-Type", "application/zip");
+
+            var multipartContent = new MultipartFormDataContent
+            {
+                { byteContent, "file", projectId + ".sdlrpx" }
+            };
+
+            // The API answers with the Guid of the scheduled background task (JSON).
+            // The import itself runs asynchronously - use ProjectPackageImportStatus to get the result.
+            return await ApiConnection.Post<Guid>(ApiUrls.ProjectPackageImport(projectId.ToString()), multipartContent, "application/json");
+        }
+
+        /// <summary>
+        /// Returns the background task of a package import (type 26).
+        /// Status values: 1 = Queued, 2 = InProgress, 4 = Canceled, 8 = Failed, 16 = Done.
+        /// On failure see <see cref="BackgroundTask.ErrorMessage"/> and <see cref="BackgroundTask.ErrorDetails"/>.
+        /// </summary>
+        /// <param name="taskId">The task id returned by <see cref="ProjectPackageImport"/></param>
+        /// <returns>The background task, or null if it was not found</returns>
+        public async Task<BackgroundTask> ProjectPackageImportStatus(Guid taskId)
+        {
+            var filter = JsonConvert.SerializeObject(new { Type = "26" });
+            var tasks = await GetBackgroundTasks(filter, 200);
+            return tasks?.Items?.FirstOrDefault(t => t.Id == taskId);
         }
 
         public Task<IReadOnlyList<ProjectFileStatistics>> GetAllProjectFileStatistics(Guid projectId)
